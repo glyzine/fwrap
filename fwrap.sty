@@ -1,0 +1,221 @@
+%% fwrap.sty v7.0
+%% mawarikomi互換の回り込みパッケージ（LuaLaTeX対応）
+%%
+%% 原理（emathMw.sty と同一方式）:
+%%   1. 図を \vadjust + \smash で段落横にオーバーレイ配置
+%%   2. \parshape で図の高さ分だけテキスト幅を狭くする
+%%   3. \par と \list を再定義し、段落・list切替時に
+%%      \parshape を残り行数で再設定する
+%%   4. \end{fwrap} で図幅を0にリセットし、全幅に復帰
+%%
+%% 使い方: mawarikomi と同一書式
+%%   \begin{fwrap}(上余白,横余白){図の幅}{画像コマンド}
+%%     テキスト（list環境可）
+%%   \end{fwrap}
+%%
+%%   左配置:
+%%   \begin{fwrap}[l](上余白,横余白){図の幅}{画像コマンド}
+%%     テキスト
+%%   \end{fwrap}
+
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{fwrap}[2025/02/19 v7.0 mawarikomi-compatible wrap for LuaLaTeX]
+
+\RequirePackage{graphicx}
+
+%% === 内部変数 ===
+\newlength{\fwrap@sep}          % 図とテキストの間隔
+\setlength{\fwrap@sep}{2truept}
+\newlength{\fwrap@kankaku}
+\setlength{\fwrap@kankaku}{8truept}
+
+\newbox\fwrap@box               % 図のボックス
+\newcount\fwrap@gyousuu         % 残り回り込み行数
+\gdef\fwrap@zuhaba{\z@}        % 図の横幅（グローバル）
+\gdef\fwrap@lr{r}              % 配置方向
+
+%% 元の \par, \list, \endlist, \item を保存
+\let\fwrap@origpar\par
+\let\fwrap@origlist\list
+\let\fwrap@origendlist\endlist
+\let\fwrap@origitem\item
+
+%% === \parshape 再計算（コア関数） ===
+%% 現在の \prevgraf を元に残り行数を更新し、\parshape を設定
+\def\fwrap@shape{%
+  \ifhmode
+    \fwrap@origpar
+    \advance\fwrap@gyousuu by -\prevgraf\relax
+  \fi
+  % テキスト幅の計算
+  \@tempdima\linewidth
+  \advance\@tempdima-\fwrap@zuhaba\relax
+  \@tempdimc\@tempdima
+  \advance\@tempdima-\fwrap@sep
+  \advance\@tempdima-\fwrap@sep
+  %
+  \ifnum\fwrap@gyousuu>\z@
+    % まだ回り込み中
+    \edef\fwrap@tmp@shape{\the\fwrap@gyousuu}%
+    \@tempcnta\@ne
+    \if r\fwrap@lr
+      % 右配置: 左マージンはそのまま、幅を狭く
+      \@whilenum\@tempcnta<\fwrap@gyousuu\do{%
+        \edef\fwrap@tmp@shape{\fwrap@tmp@shape\space
+          \the\@totalleftmargin\space\the\@tempdima}%
+        \advance\@tempcnta\@ne
+      }%
+      % 最終行は全幅
+      \edef\fwrap@tmp@shape{\fwrap@tmp@shape\space
+        \the\@totalleftmargin\space\the\linewidth}%
+    \else
+      % 左配置: 左マージンを図幅分ずらす
+      \@tempdimb\@totalleftmargin
+      \advance\@tempdimb\fwrap@zuhaba\relax
+      \advance\@tempdimb\fwrap@sep
+      \advance\@tempdimb\fwrap@sep
+      \@whilenum\@tempcnta<\fwrap@gyousuu\do{%
+        \edef\fwrap@tmp@shape{\fwrap@tmp@shape\space
+          \the\@tempdimb\space\the\@tempdima}%
+        \advance\@tempcnta\@ne
+      }%
+      \edef\fwrap@tmp@shape{\fwrap@tmp@shape\space
+        \the\@totalleftmargin\space\the\linewidth}%
+    \fi
+    \parshape\fwrap@tmp@shape
+  \else
+    % 回り込み終了 → 全幅
+    \parshape \@ne \@totalleftmargin \linewidth
+  \fi
+}
+
+%% === 図の配置（右） ===
+\def\fwrap@place@right(#1,#2)#3{%
+  \leavevmode\vadjust{%
+    \kern-\p@
+    \hbox{\smash{\vtop{%
+      \noindent
+      \hspace*{\linewidth}%
+      \hspace*{-\fwrap@zuhaba}%
+      \hspace{\@totalleftmargin}%
+      \@tempdimb#2\relax
+      \leavevmode\lower-\@tempdimb\hbox{\hspace*{#1}#3}%
+    }}}%
+    \kern\p@
+  }%
+}
+
+%% === 図の配置（左） ===
+\def\fwrap@place@left(#1,#2)#3{%
+  \leavevmode\vadjust{%
+    \kern\p@
+    \hbox{\smash{\vtop{%
+      \noindent
+      \hspace*{\@totalleftmargin}%
+      \@tempdimb#2\relax
+      \leavevmode\lower-\@tempdimb\hbox{\hspace*{#1}#3}%
+    }}}%
+    \kern-\p@
+  }%
+}
+
+%% === 環境定義 ===
+\newenvironment{fwrap}[1][r]{%
+  %% 配置方向
+  \xdef\fwrap@lr{#1}%
+  %% 引数分岐
+  \@ifnextchar({\fwrap@graboffsets}{\fwrap@graboffsets(0pt,0pt)}%
+}{%
+  %% === \end{fwrap} ===
+  %% 図幅をリセット → 全幅復帰
+  \gdef\fwrap@zuhaba{\z@}%
+  \global\fwrap@sep=\z@
+  \par
+}
+
+%% === 引数取得 ===
+\long\def\fwrap@graboffsets(#1,#2)#3#4{%
+  %% 図の幅
+  \setlength{\@tempdima}{#3}%
+  \xdef\fwrap@zuhaba{\the\@tempdima}%
+  %% 図をボックスに入れる
+  \setbox\fwrap@box=\hbox{%
+    \begin{minipage}{\fwrap@zuhaba}%
+      {#4}\relax
+    \end{minipage}%
+  }%
+  %% 間隔設定
+  \global\fwrap@sep=\fwrap@kankaku\relax
+  %% 回り込み行数の計算（図の高さ ÷ \baselineskip、切り上げ +2）
+  \@tempdimb\ht\fwrap@box
+  \advance\@tempdimb\dp\fwrap@box\relax
+  \fwrap@gyousuu=\z@
+  \@whiledim\@tempdimb>1\jQ\do{%
+    \advance\@tempdimb-\baselineskip
+    \advance\fwrap@gyousuu\@ne
+  }%
+  \advance\fwrap@gyousuu\tw@  % 安全マージン
+  %%
+  %% \par, \list, \endlist, \item を再定義
+  \let\fwrap@origpar\par
+  \long\def\par{\fwrap@shape\ignorespaces}%
+  \let\fwrap@saved@list\list
+  \let\fwrap@saved@endlist\endlist
+  \def\list##1##2{%
+    \fwrap@shape
+    \fwrap@saved@list{##1}{##2}%
+    \fwrap@shape
+    \let\par\fwrap@par@inlist
+  }%
+  \def\endlist{%
+    \fwrap@shape
+    \fwrap@saved@endlist
+    \fwrap@shape
+  }%
+  \long\def\fwrap@par@inlist{\fwrap@shape\ignorespaces}%
+  \def\item{\fwrap@shape\fwrap@origitem}%
+  %%
+  %% 図の配置
+  \if r\fwrap@lr
+    \fwrap@place@right(#1,#2){%
+      \makebox(0,0)[lt]{\box\fwrap@box}%
+    }%
+  \else
+    \fwrap@place@left(#1,#2){%
+      \makebox(0,0)[lt]{\box\fwrap@box}%
+    }%
+  \fi
+  %%
+  %% \parshape 設定
+  \@tempdima\linewidth
+  \advance\@tempdima-\fwrap@zuhaba\relax
+  \advance\@tempdima-\fwrap@sep
+  \advance\@tempdima-\fwrap@sep
+  \edef\fwrap@tmp@shape{\the\numexpr\fwrap@gyousuu\relax}%
+  \@tempcnta\@ne
+  \if r\fwrap@lr
+    \@whilenum\@tempcnta<\fwrap@gyousuu\do{%
+      \edef\fwrap@tmp@shape{\fwrap@tmp@shape\space
+        \the\@totalleftmargin\space\the\@tempdima}%
+      \advance\@tempcnta\@ne
+    }%
+    \edef\fwrap@tmp@shape{\fwrap@tmp@shape\space
+      \the\@totalleftmargin\space\the\linewidth}%
+  \else
+    \@tempdimb\@totalleftmargin
+    \advance\@tempdimb\fwrap@zuhaba\relax
+    \advance\@tempdimb\fwrap@sep
+    \advance\@tempdimb\fwrap@sep
+    \@whilenum\@tempcnta<\fwrap@gyousuu\do{%
+      \edef\fwrap@tmp@shape{\fwrap@tmp@shape\space
+        \the\@tempdimb\space\the\@tempdima}%
+      \advance\@tempcnta\@ne
+    }%
+    \edef\fwrap@tmp@shape{\fwrap@tmp@shape\space
+      \the\@totalleftmargin\space\the\linewidth}%
+  \fi
+  \parshape\fwrap@tmp@shape
+  \ignorespaces
+}
+
+\endinput

@@ -1,0 +1,111 @@
+%% fwrap パッケージ サンプルファイル
+%% lualatex example.tex でコンパイルしてください
+%% 画像ファイルは不要です（ダミー図形を使用）
+
+\documentclass[a4paper,10pt]{ltjsarticle}
+
+\usepackage{fwrap}
+\usepackage{graphicx}
+
+%% ダミー画像コマンド（灰色の矩形を生成）
+\newcommand{\dummyfig}[2]{%
+  \fcolorbox{black}{black!10}{%
+    \parbox[c][#2][c]{#1}{\centering\small 図 #1$\times$#2}%
+  }%
+}
+
+%% カスタム list 環境の定義（emathMw ユーザー向けサンプル）
+\newcounter{mynum}
+\newenvironment{mynum}
+{\begin{list}{(\arabic{mynum})}%
+{\usecounter{mynum}%
+\setlength{\leftmargin}{2em}%
+\setlength{\labelsep}{0.5em}}}%
+{\end{list}}
+
+\pagestyle{empty}
+
+\begin{document}
+
+\section*{fwrap パッケージ サンプル}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection*{例1: 右配置（デフォルト）}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{fwrap}(0mm,0mm){40mm}{\dummyfig{38mm}{50mm}}
+これは右配置のサンプルです。図はテキスト領域の右側に配置され、テキストは図の横で幅が狭くなります。図の高さを超えると、テキストは自動的に全幅に戻ります。
+
+この段落は図の高さの範囲内にあるため、まだ幅が狭い状態です。回り込みが正しく動作していることを確認してください。
+
+この段落では全幅に戻っているはずです。fwrap 環境を閉じると、テキスト幅は通常のカラム幅に復帰します。これが fwrap パッケージの基本的な動作です。
+\end{fwrap}
+
+通常の段落に戻りました。ここでは全幅でテキストが流れます。
+
+\bigskip
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection*{例2: 左配置}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{fwrap}[l](0mm,0mm){40mm}{\dummyfig{38mm}{40mm}}
+これは左配置のサンプルです。\texttt{[l]} オプションを指定すると、図が左側に配置されます。テキストは図の右側に回り込みます。
+
+左配置も右配置と同様に、図の高さを超えるとテキストは全幅に戻ります。
+\end{fwrap}
+
+\bigskip
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection*{例3: list 環境との併用}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{fwrap}(0mm,0mm){35mm}{\dummyfig{33mm}{60mm}}
+fwrap 環境内で list 環境（enumerate, itemize, カスタム list）を使用できます。以下は enumerate の例です。
+
+\begin{enumerate}
+\item 1番目の項目です。回り込みが維持されています。
+\item 2番目の項目です。テキストが長くなっても正しく折り返されます。
+\item 3番目の項目です。
+\end{enumerate}
+
+list 環境の後もテキストが続きます。図の高さの範囲内であれば、幅は狭いままです。図を過ぎれば全幅に戻ります。
+\end{fwrap}
+
+\bigskip
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection*{例4: カスタム list 環境}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{fwrap}{35mm}{\dummyfig{33mm}{55mm}}
+カスタム list 環境も問題なく動作します。余白指定 \texttt{(0mm,0mm)} を省略した例です。
+
+\begin{mynum}
+\item 波の干渉条件を求めよ。\\[1em]
+\item 明線の間隔を求めよ。\\[1em]
+\item 実験値から波長を計算せよ。\\[1em]
+\end{mynum}
+
+\end{fwrap}
+
+\bigskip
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection*{例5: 2段組での使用}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{minipage}[t]{0.48\linewidth}
+\begin{fwrap}{25mm}{\dummyfig{23mm}{30mm}}
+2段組の中でも fwrap は正しく動作します。これは minipage を使った疑似2段組の例です。
+
+テキストは図の横で狭くなり、図を過ぎると全幅に戻ります。
+\end{fwrap}
+\end{minipage}%
+\hfill
+\begin{minipage}[t]{0.48\linewidth}
+右側のカラムには通常のテキストが入ります。fwrap は左のカラム内でのみ動作しており、右のカラムには影響しません。
+\end{minipage}
+
+\end{document}
